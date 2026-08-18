@@ -108,82 +108,170 @@ Global Superstore 是一家全球零售企业，业务覆盖 147 个国家、7 �
 - 导入向导 → Excel 文件 → 表名 orders
 - 注意：5.1 万行导入很快，字段类型选对（日期/数值/文本）
 
-【SQL 查询清单】（按顺序执行，每条都导出结果）
+【SQL 查询清单】（按顺序执行 8 条，每条都导出结果；数据表为 global_superstore2）
 
-◆ 查询 1：整体概况
-SELECT COUNT(*) AS 订单数,
-       COUNT(DISTINCT Order_ID) AS 唯一订单数,
-       SUM(Sales) AS 总销售额,
-       SUM(Profit) AS 总利润,
-       SUM(Profit)/SUM(Sales) AS 整体利润率
-FROM orders;
+◆ 查询 1：整体概况（Q1）
+用途：老板想知道公司总共卖了多少单、总销售额和总利润、整体利润率有多高。
+知识点：COUNT 计数、SUM 聚合、四则运算、ROUND 保留小数。
+SELECT
+  count(Order_ID) 订单量,
+  round(SUM(Sales), 4) 总销售额,
+  round(SUM(Profit), 4) 总利润,
+  round(SUM(Profit) / SUM(Sales), 4) AS 利润率
+FROM
+  global_superstore2;
 
-◆ 查询 2：市场维度汇总（GROUP BY）
-SELECT Market,
-       COUNT(*) AS 订单数,
-       SUM(Sales) AS 销售额,
-       SUM(Profit) AS 利润,
-       ROUND(SUM(Profit)/SUM(Sales),4) AS 利润率
-FROM orders
-GROUP BY Market
-ORDER BY 利润率 DESC;
+◆ 查询 2：市场利润率（Q2）
+用途：哪个市场最赚钱？按市场分组比较利润率，看利润最高/最低的市场。
+知识点：GROUP BY 分组 + ORDER BY ... DESC 降序排序。
+SELECT
+  Market 市场,
+  round(SUM(Profit) / SUM(Sales), 4) AS 利润率
+FROM
+  global_superstore2
+GROUP BY
+  Market
+ORDER BY
+  利润率 DESC;
 
-◆ 查询 3：市场×品类交叉（GROUP BY 多字段）
-SELECT Market, Category,
-       COUNT(*) AS 订单数,
-       SUM(Sales) AS 销售额,
-       SUM(Profit) AS 利润,
-       ROUND(SUM(Profit)/SUM(Sales),4) AS 利润率
-FROM orders
-GROUP BY Market, Category
-ORDER BY 利润 ASC;
+◆ 查询 3：亏损订单分析（Q3）
+用途：找出亏损订单占比超过 30% 的市场×品类×子品类组合（只看 APAC/EU/US 三大市场），定位"赔钱货"。
+知识点：CASE WHEN 条件计数、GROUP BY 多字段、HAVING 分组后筛选。
+SELECT
+  Market,
+  Category,
+  Sub_Category,
+  COUNT(*) 总订单数,
+  SUM(CASE WHEN Profit < 0 THEN 1 ELSE 0 END) 亏损订单数,
+  ROUND(SUM(CASE WHEN Profit < 0 THEN 1 ELSE 0 END) / COUNT(*),4) 亏损率
+FROM
+  global_superstore2
+WHERE
+  Market IN ('APAC', 'EU', 'US')
+GROUP BY
+  Market,
+  Category,
+  Sub_Category
+HAVING
+  亏损率 > 0.3
+ORDER BY
+  亏损率 DESC;
 
-◆ 查询 4：亏损订单分析
-SELECT Market, Category, Sub_Category,
-       COUNT(*) AS 总订单数,
-       SUM(CASE WHEN Profit<0 THEN 1 ELSE 0 END) AS 亏损订单数,
-       ROUND(SUM(CASE WHEN Profit<0 THEN 1 ELSE 0 END)/COUNT(*),4) AS 亏损率
-FROM orders
-GROUP BY Market, Category, Sub_Category
-HAVING 亏损率 > 0.2
-ORDER BY 亏损率 DESC;
-
-◆ 查询 5：折扣区间与利润（窗口函数）
-SELECT Discount,
-       CASE WHEN Discount=0 THEN '无折扣'
-            WHEN Discount<=0.1 THEN '低折扣'
-            WHEN Discount<=0.3 THEN '中折扣'
-            ELSE '高折扣' END AS 折扣区间,
-       COUNT(*) AS 订单数,
-       SUM(Sales) AS 销售额,
-       SUM(Profit) AS 利润,
-       ROUND(SUM(Profit)/SUM(Sales),4) AS 利润率
-FROM orders
+◆ 查询 4：折扣区间（Q4）
+用途：把折扣分为无折扣(0)/低折扣(≤0.1)/中折扣(≤0.3)/高折扣(>0.3)四档，看哪档利润率最低，评估折扣策略。
+知识点：CASE WHEN 分箱（在 SELECT 中创建新字段）、子查询（分组时不能用别名）、GROUP BY。
+SELECT 
+    折扣区间,
+    COUNT(*) AS 订单数,
+    ROUND(SUM(Profit) / SUM(Sales), 4) AS 利润率
+FROM (
+    SELECT 
+        Profit,
+        Sales,
+        CASE 
+            WHEN Discount = 0 THEN '无折扣'
+            WHEN Discount <= 0.1 THEN '低折扣'
+            WHEN Discount <= 0.3 THEN '中折扣'
+            ELSE '高折扣' 
+        END AS 折扣区间
+    FROM global_superstore2
+) AS t
 GROUP BY 折扣区间
-ORDER BY 利润率 DESC;
+ORDER BY 利润率;
 
-◆ 查询 6：客户价值排名（窗口函数 RANK）
-SELECT Customer_Name, Market,
-       SUM(Sales) AS 累计消费,
-       SUM(Profit) AS 累计利润,
-       RANK() OVER (ORDER BY SUM(Sales) DESC) AS 消费排名
-FROM orders
-GROUP BY Customer_Name, Market
-ORDER BY 消费排名
+◆ 查询 5：客户消费排名（Q5）
+用途：谁是大客户？按累计消费金额排名，列出前 20 名客户的消费与利润贡献。
+知识点：GROUP BY 按客户 ID 分组 + MAX() 取非分组字段 + GROUP_CONCAT 拼接涉及市场 + ROW_NUMBER 窗口函数排名 + LIMIT 取前 20。
+SELECT 
+    Customer_ID,
+    MAX(Customer_Name) AS Customer_Name,
+    GROUP_CONCAT(DISTINCT Market) AS 涉及市场,
+    ROUND(SUM(Sales), 4) AS 累计消费金额,
+    ROUND(SUM(Profit), 4) AS 累计利润,
+    ROW_NUMBER() OVER (ORDER BY SUM(Sales) DESC) AS rn
+FROM global_superstore2
+GROUP BY Customer_ID
+ORDER BY rn
 LIMIT 20;
 
-◆ 查询 7：月度趋势
-SELECT DATE_FORMAT(Order_Date,'%Y-%m') AS 月份,
-       SUM(Sales) AS 销售额,
-       SUM(Profit) AS 利润
-FROM orders
-GROUP BY 月份
-ORDER BY 月份;
+◆ 查询 6：月度销售环比（Q6）
+用途：看 2014 年每个月的销售额，环比上个月是涨还是跌、增长率多少，识别淡旺季。
+知识点：CTE（公用表表达式）、DATE_FORMAT 日期格式化、LAG 窗口函数取上一行、NULLIF 防除零。
+WITH month_sum AS (
+  SELECT
+    DATE_FORMAT(Order_Date, '%Y-%m') AS mon,
+    ROUND(SUM(Sales), 4) AS money
+  FROM
+    global_superstore2
+  WHERE
+    YEAR(Order_Date) = 2014
+  GROUP BY
+    mon
+) SELECT
+  mon,
+  money,
+  CASE
+    WHEN money - LAG(money, 1) OVER (ORDER BY mon) > 0 THEN
+      '增加'
+    WHEN money - LAG(money, 1) OVER (ORDER BY mon) < 0 THEN
+      '降低'
+    ELSE
+      '持平'
+  END AS 环比,
+  ROUND(
+    (money - LAG(money, 1) OVER (ORDER BY mon)) / NULLIF(LAG(money, 1) OVER (ORDER BY mon), 0),
+    4
+  ) AS 环比增长率
+FROM
+  month_sum
+ORDER BY
+  mon;
 
-【产出物】7 张查询结果表（导出为 CSV/Excel）
+◆ 查询 7：折扣×利润率明细（Q7）
+用途：抽样导出 5000 条订单的折扣值与对应利润率，供散点图观察"折扣越高是否利润越差"的相关性。
+知识点：ROUND 计算单笔利润率、WHERE 过滤无效数据、LIMIT 抽样。
+SELECT 
+    Discount,
+    ROUND(Profit / Sales, 4) AS 利润率
+FROM global_superstore2
+WHERE Sales > 0 AND Profit IS NOT NULL
+LIMIT 5000; 
 
-【面试讲点】"我用窗口函数 RANK 做了客户价值排名，用 CASE WHEN 做了
-折扣区间分箱，用 HAVING 筛出亏损率超 20% 的高危组合"——SQL 能力展示。
+◆ 查询 8：帕累托客户占比（Q8）
+用途：前 20 名客户的累计消费占全公司总消费的比例（累计销售占比），验证是否满足二八定律。
+知识点：多 CTE（customer_total/ranked）、ROW_NUMBER 排名、SUM() OVER (ORDER BY ...) 窗口累计求和、SUM() OVER () 全局求和。
+WITH customer_total AS (
+    SELECT 
+        Customer_ID,
+        MAX(Customer_Name) AS Customer_Name,
+        SUM(Sales) AS 累计消费
+    FROM global_superstore2
+    GROUP BY Customer_ID
+),
+ranked AS (
+    SELECT 
+        Customer_ID,
+        Customer_Name,
+        累计消费,
+        ROW_NUMBER() OVER (ORDER BY 累计消费 DESC) AS rn,
+        SUM(累计消费) OVER (ORDER BY 累计消费 DESC) AS 累计求和,
+        SUM(累计消费) OVER () AS 总消费
+    FROM customer_total
+)
+SELECT 
+    rn,
+    Customer_Name,
+    累计消费,
+    ROUND(累计求和 / 总消费, 4) AS 累计销售占比
+FROM ranked
+WHERE rn <= 20
+ORDER BY rn;
+
+【产出物】8 张查询结果表（Q1~Q8，导出为 Excel）
+
+【面试讲点】"我用 ROW_NUMBER 做了客户消费排名和帕累托累计占比，
+用 CASE WHEN 做了折扣区间分箱，用 LAG 做了月度环比，
+用 HAVING 筛出亏损率超 30% 的高危组合"——SQL 能力展示。
 
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -191,8 +279,8 @@ ORDER BY 月份;
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 【操作】Navicat 每条查询结果 → 导出向导 → Excel 格式
-- 每个查询一个 Sheet，命名：Q1_整体概况 / Q2_市场汇总 / Q3_市场品类 / ...
-- 建一个"项目工作簿.xlsx"，7 个查询结果各占一个 Sheet
+- 每个查询一个 Sheet，命名：Q1_整体概况 / Q2_市场利润率 / Q3_亏损订单分析 / Q4_折扣区间 / Q5_客户消费排名 / Q6_月度销售环比 / Q7_折扣利润率明细 / Q8_帕累托客户占比
+- 建一个"项目工作簿.xlsx"，8 个查询结果各占一个 Sheet
 
 【注意】导出后检查：
 - 数值列格式（利润率保留 4 位小数）
@@ -283,7 +371,7 @@ ORDER BY 月份;
 
 【面试讲法】
 "这个项目我用了 5.1 万行全球零售数据，先做了数据清洗（发现列错位问题），
-然后用 SQL 做了 7 个维度的聚合查询，导出到 Excel 用透视表和图表分析，
+然后用 SQL 做了 8 个维度的聚合查询，导出到 Excel 用透视表和图表分析，
 最后得出 3 条核心建议：砍掉 X 产品线、调整折扣策略、重点拓展 Y 市场。"
 
 
@@ -293,7 +381,7 @@ ORDER BY 月份;
 
 | 天数 | 任务 | 产出 |
 |------|------|------|
-| 第1天 | 数据清洗 + Navicat 导入 + SQL 查询 | 清洗日志 + 7张查询结果 |
+| 第1天 | 数据清洗 + Navicat 导入 + SQL 查询 | 清洗日志 + 8张查询结果 |
 | 第2天 | Excel 透视表 + 函数 + 图表 | 分析工作簿 + 6张图表 |
 | 第3天 | 结论建议 + 项目报告 | 项目报告（PPT/Word） |
 
@@ -317,3 +405,4 @@ ORDER BY 月份;
    - 其余文本列 → VARCHAR(255)
 4. 导入后验证：SELECT COUNT(*) FROM orders; 应为 51290
 5. 若列名含空格（如 Row ID），SQL 中需用反引号：`Row ID`
+（内容由AI生成，仅供参考）
