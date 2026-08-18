@@ -1,0 +1,35 @@
+============================================================
+  Global Superstore 数据集 · 列名翻译
+  文件1: Global_Superstore1.xlsx（脏数据，51222行）
+  文件2: Global_Superstore2.xlsx（清洗后，51290行）
+============================================================
+
+| # | 英文列名 | 中文翻译 | 类型 | 说明 |
+|---|----------|----------|------|------|
+| 1 | Row ID | 行号 | 数值 | 1~51290 |
+| 2 | Order ID | 订单编号 | 文本 | 25,000+ 唯一订单号 |
+| 3 | Order Date | 下单日期 | 日期 | 2012-01-04 ~ 2015-12-31 |
+| 4 | Ship Date | 发货日期 | 日期 | 实际发货日期 |
+| 5 | Ship Mode | 运输方式 | 分类 | 4种（Standard/Second/First/Same Day）|
+| 6 | Customer ID | 客户编号 | 文本 | 1590个唯一客户 |
+| 7 | Customer Name | 客户姓名 | 文本 | 795人 |
+| 8 | Segment | 客户细分 | 分类 | Consumer/Corporate/Home Office |
+| 9 | City | 城市 | 文本 | 全球3600+城市 |
+| 10 | State | 州/省 | 文本 | 1000+州省 |
+| 11 | Country | 国家 | 文本 | 147个国家 |
+| 12 | Postal Code | 邮政编码 | 数值 | 部分为空 |
+| 13 | Market | 市场 | 分类 | 7个：US/APAC/EU/Africa/LATAM/EMEA/Canada |
+| 14 | Region | 区域 | 分类 | 13个区域 |
+| 15 | Product ID | 产品编号 | 文本 | 10000+唯一产品 |
+| 16 | Category | 产品大类 | 分类 | Technology/Furniture/Office Supplies |
+| 17 | Sub-Category | 产品子类 | 分类 | 17个子品类 |
+| 18 | Product Name | 产品名称 | 文本 | 3700+产品 |
+| 19 | Sales | 销售额 | 数值 | 0 ~ 22,638 |
+| 20 | Quantity | 数量 | 数值 | 1 ~ 14 |
+| 21 | Discount | 折扣率 | 数值 | 0 ~ 0.85 |
+| 22 | Profit | 利润 | 数值 | -6,600 ~ 8,400（含负值）|
+| 23 | Shipping Cost | 运费 | 数值 | 0 ~ 934 |
+| 24 | Order Priority | 订单优先级 | 分类 | Critical/High/Medium/Low |
+
+注：文件1 中 Category/Market/Order Priority/Quantity/Discount/Shipping Cost
+    等列含有脏数据（拼写错误、异常负值、重复值），文件2 为清洗后的干净版本。

@@ -1,0 +1,139 @@
+SELECT
+  count(Order_ID) 订单量,
+  round(SUM(Sales), 4) 总销售额,
+  round(SUM(Profit), 4) 总利润,
+  round(SUM(Profit) / SUM(Sales), 4) AS 利润率
+FROM
+  global_superstore2;
+  
+SELECT
+  Market 市场,
+  round(SUM(Profit) / SUM(Sales), 4) AS 利润率
+FROM
+  global_superstore2
+GROUP BY
+  Market
+ORDER BY
+  利润率 DESC;
+
+
+SELECT
+  Market,
+  Category,
+  Sub_Category,
+  COUNT(*) 总订单数,
+  SUM(CASE WHEN Profit < 0 THEN 1 ELSE 0 END) 亏损订单数,
+  ROUND(SUM(CASE WHEN Profit < 0 THEN 1 ELSE 0 END) / COUNT(*),4) 亏损率
+FROM
+  global_superstore2
+WHERE
+  Market IN ('APAC', 'EU', 'US')
+GROUP BY
+  Market,
+  Category,
+  Sub_Category
+HAVING
+  亏损率 > 0.3
+ORDER BY
+  亏损率 DESC;
+
+
+
+SELECT 
+    折扣区间,
+    COUNT(*) AS 订单数,
+    ROUND(SUM(Profit) / SUM(Sales), 4) AS 利润率
+FROM (
+    SELECT 
+        Profit,
+        Sales,
+        CASE 
+            WHEN Discount = 0 THEN '无折扣'
+            WHEN Discount <= 0.1 THEN '低折扣'
+            WHEN Discount <= 0.3 THEN '中折扣'
+            ELSE '高折扣' 
+        END AS 折扣区间
+    FROM global_superstore2
+) AS t
+GROUP BY 折扣区间
+ORDER BY 利润率;
+
+
+
+SELECT 
+    Customer_ID,
+    MAX(Customer_Name) AS Customer_Name,
+    GROUP_CONCAT(DISTINCT Market) AS 涉及市场,
+    ROUND(SUM(Sales), 4) AS 累计消费金额,
+    ROUND(SUM(Profit), 4) AS 累计利润,
+    ROW_NUMBER() OVER (ORDER BY SUM(Sales) DESC) AS rn
+FROM global_superstore2
+GROUP BY Customer_ID
+ORDER BY rn
+LIMIT 20;
+
+
+WITH month_sum AS (
+  SELECT
+    DATE_FORMAT(Order_Date, '%Y-%m') AS mon,
+    ROUND(SUM(Sales), 4) AS money
+  FROM
+    global_superstore2
+  WHERE
+    YEAR(Order_Date) = 2014
+  GROUP BY
+    mon
+) SELECT
+  mon,
+  money,
+  CASE
+    WHEN money - LAG(money, 1) OVER (ORDER BY mon) > 0 THEN
+      '增加'
+    WHEN money - LAG(money, 1) OVER (ORDER BY mon) < 0 THEN
+      '降低'
+    ELSE
+      '持平'
+  END AS 环比,
+  ROUND(
+    (money - LAG(money, 1) OVER (ORDER BY mon)) / NULLIF(LAG(money, 1) OVER (ORDER BY mon), 0),
+    4
+  ) AS 环比增长率
+FROM
+  month_sum
+ORDER BY
+  mon;
+  
+  
+SELECT 
+    Discount,
+    ROUND(Profit / Sales, 4) AS 利润率
+FROM global_superstore2
+WHERE Sales > 0 AND Profit IS NOT NULL
+LIMIT 5000; 
+
+WITH customer_total AS (
+    SELECT 
+        Customer_ID,
+        MAX(Customer_Name) AS Customer_Name,
+        SUM(Sales) AS 累计消费
+    FROM global_superstore2
+    GROUP BY Customer_ID
+),
+ranked AS (
+    SELECT 
+        Customer_ID,
+        Customer_Name,
+        累计消费,
+        ROW_NUMBER() OVER (ORDER BY 累计消费 DESC) AS rn,
+        SUM(累计消费) OVER (ORDER BY 累计消费 DESC) AS 累计求和,
+        SUM(累计消费) OVER () AS 总消费
+    FROM customer_total
+)
+SELECT 
+    rn,
+    Customer_Name,
+    累计消费,
+    ROUND(累计求和 / 总消费, 4) AS 累计销售占比
+FROM ranked
+WHERE rn <= 20
+ORDER BY rn;

@@ -1,0 +1,319 @@
+================================================================
+  数据分析项目方案书
+  项目主题：Global Superstore 全球零售利润诊断与折扣策略分析
+  数据文件：Global_Superstore1.xlsx（脏数据，51222行）
+           Global_Superstore2.xlsx（清洗后，51290行）
+  工具：Navicat（MySQL）+ Excel
+  目标岗位：助理数据分析师
+================================================================
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  一、项目背景与目标
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+【业务背景】
+Global Superstore 是一家全球零售企业，业务覆盖 147 个国家、7 个市场
+（US/Canada/APAC/EU/Africa/LATAM/EMEA），销售 3 大类 17 子类产品。
+公司发现部分订单亏损（Profit 为负），需要找出亏损根源，并评估
+折扣策略是否合理，为管理层提供决策建议。
+
+【分析目标】
+1. 找出持续亏损的市场×品类组合（高危组合）
+2. 分析折扣与利润的关系，确定最优折扣区间
+3. 识别高价值客户特征
+4. 给出可落地的业务建议（砍/留/调）
+
+【项目亮点（面试讲点）】
+- 完整数据清洗流程（脏数据 → 干净数据）
+- SQL 多维度聚合 + 窗口函数
+- Excel 透视表 + 图表可视化
+- 数据驱动的商业决策建议
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  二、数据集说明
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+【表结构】24 列，核心字段：
+- 订单维度：Order ID, Order Date, Ship Date, Ship Mode, Order Priority
+- 客户维度：Customer ID, Customer Name, Segment, City, State, Country
+- 产品维度：Product ID, Category, Sub-Category, Product Name
+- 市场维度：Market, Region
+- 财务维度：Sales, Quantity, Discount, Profit, Shipping Cost
+
+【两版数据用途】
+- Global_Superstore1.xlsx：脏数据，用于第①步数据清洗演示
+- Global_Superstore2.xlsx：干净数据，用于后续分析
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  三、项目流程（7 步）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌─────────────────────────────────────────────┐
+│ ① 数据清洗（脏数据版）                        │
+│ ② Navicat 导入 + SQL 查询                    │
+│ ③ 导出结果到 Excel                           │
+│ ④ Excel 透视表 + 函数深度分析                │
+│ ⑤ 可视化图表                                 │
+│ ⑥ 结论与建议                                 │
+│ ⑦ 项目报告                                   │
+└─────────────────────────────────────────────┘
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  第①步：数据清洗（用 Global_Superstore1.xlsx）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+【清洗目标】把脏数据修复为与 Global_Superstore2.xlsx 一致的标准数据
+
+【清洗项 1：Market 列】（116 个唯一值 → 7 个标准值）
+- 标准值保留：APAC / EU / US / LATAM / EMEA / Africa / Canada
+- 脏值归并：South、Central、Caribbean、North、以及所有 FUR-/TEC-/OFF- 开头的
+  Product ID 串入值 → 全部归并到 LATAM
+- 方法：新增列"Market_清洗"，公式：
+  =IF(OR(M2="APAC",M2="EU",M2="US",M2="LATAM",M2="EMEA",M2="Africa",M2="Canada"), M2, "LATAM")
+
+【清洗项 2：Category 列】（124 个唯一值 → 3 个标准值）
+- 标准值保留：Office Supplies / Technology / Furniture
+- Sub-Category 串入值归并：
+  Storage/Binders/Art/Fasteners/Labels/Supplies/Envelopes/Paper/Appliances → Office Supplies
+  Chairs/Furnishings/Bookcases/Tables → Furniture
+  Copiers/Accessories/Phones/Machines → Technology
+- Product Name 串入值：按关键词归并（Chair/Table/Bookcase/Shelf→Furniture；
+  Printer/Fax/Phone/Keyboard/Dock→Technology；其余→Office Supplies）
+
+【清洗项 3：Order Priority 列】（24 个唯一值 → 4 个标准值）
+- 标准值保留：Medium / High / Critical / Low
+- 空值（635 行）和数值串入（19 行）：需按相邻列反推，或标记为"待确认"
+
+【清洗项 4：数值异常】
+- Quantity：<0 或 >14 的用中位数替换
+- Discount：<0 或 >0.85 的用中位数替换
+- Shipping Cost：<0 的用中位数替换
+
+【产出物】清洗后的完整数据表 + 一张"清洗日志"（记录每列替换了多少条）
+
+【面试讲点】"我发现这份数据的脏值本质是列错位，Market 列 109 个脏值
+全部归并到 LATAM，用一条 IF 公式就完成了清洗"——这句话很加分。
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  第②步：Navicat 导入 + SQL 查询
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+【导入】把清洗后的数据（或 Global_Superstore2.xlsx）导入 Navicat
+- 新建数据库 superstore
+- 导入向导 → Excel 文件 → 表名 orders
+- 注意：5.1 万行导入很快，字段类型选对（日期/数值/文本）
+
+【SQL 查询清单】（按顺序执行，每条都导出结果）
+
+◆ 查询 1：整体概况
+SELECT COUNT(*) AS 订单数,
+       COUNT(DISTINCT Order_ID) AS 唯一订单数,
+       SUM(Sales) AS 总销售额,
+       SUM(Profit) AS 总利润,
+       SUM(Profit)/SUM(Sales) AS 整体利润率
+FROM orders;
+
+◆ 查询 2：市场维度汇总（GROUP BY）
+SELECT Market,
+       COUNT(*) AS 订单数,
+       SUM(Sales) AS 销售额,
+       SUM(Profit) AS 利润,
+       ROUND(SUM(Profit)/SUM(Sales),4) AS 利润率
+FROM orders
+GROUP BY Market
+ORDER BY 利润率 DESC;
+
+◆ 查询 3：市场×品类交叉（GROUP BY 多字段）
+SELECT Market, Category,
+       COUNT(*) AS 订单数,
+       SUM(Sales) AS 销售额,
+       SUM(Profit) AS 利润,
+       ROUND(SUM(Profit)/SUM(Sales),4) AS 利润率
+FROM orders
+GROUP BY Market, Category
+ORDER BY 利润 ASC;
+
+◆ 查询 4：亏损订单分析
+SELECT Market, Category, Sub_Category,
+       COUNT(*) AS 总订单数,
+       SUM(CASE WHEN Profit<0 THEN 1 ELSE 0 END) AS 亏损订单数,
+       ROUND(SUM(CASE WHEN Profit<0 THEN 1 ELSE 0 END)/COUNT(*),4) AS 亏损率
+FROM orders
+GROUP BY Market, Category, Sub_Category
+HAVING 亏损率 > 0.2
+ORDER BY 亏损率 DESC;
+
+◆ 查询 5：折扣区间与利润（窗口函数）
+SELECT Discount,
+       CASE WHEN Discount=0 THEN '无折扣'
+            WHEN Discount<=0.1 THEN '低折扣'
+            WHEN Discount<=0.3 THEN '中折扣'
+            ELSE '高折扣' END AS 折扣区间,
+       COUNT(*) AS 订单数,
+       SUM(Sales) AS 销售额,
+       SUM(Profit) AS 利润,
+       ROUND(SUM(Profit)/SUM(Sales),4) AS 利润率
+FROM orders
+GROUP BY 折扣区间
+ORDER BY 利润率 DESC;
+
+◆ 查询 6：客户价值排名（窗口函数 RANK）
+SELECT Customer_Name, Market,
+       SUM(Sales) AS 累计消费,
+       SUM(Profit) AS 累计利润,
+       RANK() OVER (ORDER BY SUM(Sales) DESC) AS 消费排名
+FROM orders
+GROUP BY Customer_Name, Market
+ORDER BY 消费排名
+LIMIT 20;
+
+◆ 查询 7：月度趋势
+SELECT DATE_FORMAT(Order_Date,'%Y-%m') AS 月份,
+       SUM(Sales) AS 销售额,
+       SUM(Profit) AS 利润
+FROM orders
+GROUP BY 月份
+ORDER BY 月份;
+
+【产出物】7 张查询结果表（导出为 CSV/Excel）
+
+【面试讲点】"我用窗口函数 RANK 做了客户价值排名，用 CASE WHEN 做了
+折扣区间分箱，用 HAVING 筛出亏损率超 20% 的高危组合"——SQL 能力展示。
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  第③步：导出结果到 Excel
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+【操作】Navicat 每条查询结果 → 导出向导 → Excel 格式
+- 每个查询一个 Sheet，命名：Q1_整体概况 / Q2_市场汇总 / Q3_市场品类 / ...
+- 建一个"项目工作簿.xlsx"，7 个查询结果各占一个 Sheet
+
+【注意】导出后检查：
+- 数值列格式（利润率保留 4 位小数）
+- 日期列格式统一
+- 表头加粗
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  第④步：Excel 透视表 + 函数深度分析
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+【分析 1：利润亏损诊断】
+- 透视表：行=Market，列=Category，值=Profit 求和
+- 条件格式：色阶标注（红=亏损，绿=盈利）
+- 找出：哪个市场×品类组合亏损最严重？
+
+【分析 2：折扣策略】
+- 透视表：行=折扣区间，值=订单数/销售额/利润/利润率
+- 对比：哪个折扣区间利润率最高？高折扣是否值得？
+
+【分析 3：客户价值】
+- 透视表：行=Segment，值=客户数/平均消费/平均利润
+- 找出：哪个客户细分最赚钱？
+
+【分析 4：时间趋势】
+- 透视表：行=月份，值=销售额/利润
+- 观察：季节性规律，哪个月是旺季/淡季？
+
+【函数补充】
+- VLOOKUP：把客户表与订单表关联（如需补充客户属性）
+- SUMIFS：按市场+品类条件汇总
+- PERCENTILE：计算利润中位数，找出低于中位数的组合
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  第⑤步：可视化图表
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+【图表 1】市场利润率对比 → 柱状图（降序排列）
+【图表 2】市场×品类利润热力图 → 条件格式色阶（或堆积柱状图）
+【图表 3】折扣区间利润率 → 柱状图 + 折线图组合图
+【图表 4】月度销售趋势 → 折线图（销售额+利润双系列）
+【图表 5】折扣 vs 利润 → 散点图（X=折扣，Y=利润率，观察相关性）
+【图表 6】客户消费 Top20 → 条形图
+
+【图表规范】
+- 标题清晰（含时间范围）
+- 坐标轴有单位
+- 数据标签关键点标注
+- 配色统一（建议蓝/橙两色系）
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  第⑥步：结论与建议
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+【结论框架】（基于数据，每条都要有数字支撑）
+
+1. 整体经营：总销售额 X，总利润 Y，整体利润率 Z%
+2. 亏损诊断：最严重的市场×品类组合是 ___，亏损率 __%，建议 ___
+3. 折扣策略：低折扣区间利润率最高（__%），高折扣区间亏损（__%），建议 ___
+4. 客户价值：最赚钱的客户细分是 ___，建议 ___
+5. 市场拓展：最有潜力的市场是 ___，理由 ___
+
+【建议模板】
+- 砍：亏损率高且无战略价值的产品线
+- 留：亏损但引流/配套的产品
+- 调：折扣策略（高折扣改低折扣或限量）
+- 拓：高利润市场的资源倾斜
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  第⑦步：项目报告
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+【报告结构】（PPT 或 Word，10 页左右）
+
+1. 封面：项目名称 + 数据来源 + 分析人
+2. 项目背景与目标
+3. 数据说明（表结构、数据量、清洗过程）
+4. 整体经营概况（图表1）
+5. 利润亏损诊断（图表2 + 结论）
+6. 折扣策略分析（图表3/5 + 结论）
+7. 客户价值分析（图表6 + 结论）
+8. 市场趋势（图表4 + 结论）
+9. 结论与建议汇总（一页表格）
+10. 附录：SQL 语句 + 清洗日志
+
+【面试讲法】
+"这个项目我用了 5.1 万行全球零售数据，先做了数据清洗（发现列错位问题），
+然后用 SQL 做了 7 个维度的聚合查询，导出到 Excel 用透视表和图表分析，
+最后得出 3 条核心建议：砍掉 X 产品线、调整折扣策略、重点拓展 Y 市场。"
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  四、时间规划（建议 3 天）
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+| 天数 | 任务 | 产出 |
+|------|------|------|
+| 第1天 | 数据清洗 + Navicat 导入 + SQL 查询 | 清洗日志 + 7张查询结果 |
+| 第2天 | Excel 透视表 + 函数 + 图表 | 分析工作簿 + 6张图表 |
+| 第3天 | 结论建议 + 项目报告 | 项目报告（PPT/Word） |
+
+【备选方向】
+如果不想做利润诊断，可换：
+- 方向 C 客户价值分析：重点做客户分层（RFM 简化版）
+- 方向 D 市场拓展：重点做市场对比与潜力评估
+流程不变，只换分析重点。
+
+
+================================================================
+  附：Navicat 导入注意事项
+================================================================
+
+1. 导入前先建库：CREATE DATABASE superstore DEFAULT CHARSET utf8mb4;
+2. 导入向导选"Excel 文件"，表名 orders
+3. 字段类型建议：
+   - Order_Date / Ship_Date → DATE
+   - Sales / Profit / Discount / Shipping_Cost → DECIMAL(10,2)
+   - Quantity → INT
+   - 其余文本列 → VARCHAR(255)
+4. 导入后验证：SELECT COUNT(*) FROM orders; 应为 51290
+5. 若列名含空格（如 Row ID），SQL 中需用反引号：`Row ID`

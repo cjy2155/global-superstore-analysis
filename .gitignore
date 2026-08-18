@@ -1,0 +1,12 @@
+# 忽略 Excel 临时文件
+~$*.xlsx
+~$*.xls
+*.tmp
+
+# 忽略系统文件
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+# 忽略原始大文件（如需上传数据请去掉注释）
+# data/原数据.zip
